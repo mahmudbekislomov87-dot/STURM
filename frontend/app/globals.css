@@ -113,3 +113,14 @@ h2 { margin: 5px 0 0; font: 600 20px "Space Grotesk", sans-serif; }
 .employee-info small { color: #75859c; font-size: 9px; }
 .form-divider { padding-top: 5px; border-top: 1px solid #29364a; color: #8497b8; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
 @media (max-width: 700px) { .workflow-row { flex-wrap: wrap; } .workflow-actions { width: 100%; justify-content: flex-end; } }
+
+.checkbox-label { display: flex !important; align-items: flex-start; gap: 9px !important; line-height: 1.5; }
+.checkbox-label input { width: 14px !important; height: 14px; margin: 0; accent-color: #8ca8ff; }
+.approval-card { padding: 19px; border-bottom: 1px solid #202b3a; }
+.approval-card:last-child { border-bottom: 0; }
+.approval-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.approval-top > div { display: grid; gap: 5px; }
+.approval-top strong { font-size: 12px; }
+.approval-top span:not(.status-pill) { color: #718096; font-size: 9px; }
+.approval-output { max-height: 240px; overflow: auto; margin: 14px 0; padding: 13px; border: 1px solid #29364a; border-radius: 8px; color: #c8d3e3; background: #0b121d; font-size: 11px; line-height: 1.7; white-space: pre-wrap; }
+.approval-actions { display: flex; justify-content: flex-end; gap: 8px; }

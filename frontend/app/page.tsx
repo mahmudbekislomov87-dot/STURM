@@ -1,57 +1,266 @@
-const metrics = [
-  { label: "AI Employees", value: "0", note: "No agents created yet" },
-  { label: "Active Workflows", value: "0", note: "Automation engine not connected" },
-  { label: "Tasks Completed", value: "0", note: "Activity will appear here" },
-];
+"use client";
+
+import { FormEvent, useCallback, useEffect, useState } from "react";
+
+const API = process.env.NEXT_PUBLIC_STURM_API_URL ?? "http://127.0.0.1:8000/api/v1";
+
+type Employee = {
+  id: string;
+  name: string;
+  role: string;
+  description: string;
+  status: string;
+  provider_name: string | null;
+  model_name: string | null;
+};
+
+type Task = {
+  id: string;
+  title: string;
+  description: string;
+  employee_id: string | null;
+  status: string;
+  priority: string;
+};
+
+type Provider = {
+  name: string;
+  model: string;
+  enabled: boolean;
+  configured: boolean;
+};
+
+type Summary = {
+  active_employees: number;
+  pending_tasks: number;
+  active_tasks: number;
+  completed_tasks: number;
+};
+
+type Section = "Overview" | "AI Employees" | "Tasks" | "AI Providers";
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(`${API}${path}`, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...options?.headers },
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.detail ?? `Request failed (${response.status})`);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
 
 export default function DashboardPage() {
+  const [section, setSection] = useState<Section>("Overview");
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [providers, setProviders] = useState<Provider[]>([]);
+  const [summary, setSummary] = useState<Summary>({
+    active_employees: 0, pending_tasks: 0, active_tasks: 0, completed_tasks: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [employeeData, taskData, providerData, summaryData] = await Promise.all([
+        request<Employee[]>("/employees"),
+        request<Task[]>("/tasks"),
+        request<{ providers: Provider[] }>("/ai/providers"),
+        request<Summary>("/dashboard/summary"),
+      ]);
+      setEmployees(employeeData);
+      setTasks(taskData);
+      setProviders(providerData.providers);
+      setSummary(summaryData);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not connect to STURM API");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadData(); }, [loadData]);
+
+  async function createEmployee(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setSaving(true);
+    setError("");
+    try {
+      await request<Employee>("/employees", {
+        method: "POST",
+        body: JSON.stringify({
+          name: form.get("name"),
+          role: form.get("role"),
+          description: form.get("description"),
+          instructions: form.get("instructions"),
+        }),
+      });
+      event.currentTarget.reset();
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Employee could not be created");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function createTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const employeeId = String(form.get("employee_id") ?? "");
+    setSaving(true);
+    setError("");
+    try {
+      await request<Task>("/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          title: form.get("title"),
+          description: form.get("description"),
+          priority: form.get("priority"),
+          employee_id: employeeId || null,
+        }),
+      });
+      event.currentTarget.reset();
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Task could not be created");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function changeTaskStatus(task: Task, status: string) {
+    setError("");
+    try {
+      await request<Task>(`/tasks/${task.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Task could not be updated");
+    }
+  }
+
+  const navItems: Section[] = ["Overview", "AI Employees", "Tasks", "AI Providers"];
+
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand"><span className="brand-mark">S</span> STURM</div>
+        <div className="brand"><span className="brand-mark">S</span><span>STURM</span></div>
         <div className="nav-label">WORKSPACE</div>
         <nav className="nav">
-          <div className="nav-item active">Overview</div>
-          <div className="nav-item">AI Employees</div>
-          <div className="nav-item">Workflows</div>
-          <div className="nav-item">Tasks</div>
-        </nav>
-        <div className="nav-label">MANAGEMENT</div>
-        <nav className="nav">
-          <div className="nav-item">Integrations</div>
-          <div className="nav-item">AI Providers</div>
-          <div className="nav-item">Approvals</div>
-          <div className="nav-item">Settings</div>
-        </nav>
-      </aside>
-      <main className="main">
-        <div className="topbar">
-          <div className="eyebrow">Command center / Overview</div>
-          <div className="status"><span className="dot" /> Foundation preview</div>
-        </div>
-        <h1>Your work, intelligently organized.</h1>
-        <p className="subtitle">A single command center for your AI employees, workflows, and operations.</p>
-        <section className="grid" style={{ marginTop: 32 }}>
-          {metrics.map((metric) => (
-            <article className="card" key={metric.label}>
-              <div className="card-label">{metric.label}</div>
-              <div className="card-value">{metric.value}</div>
-              <div className="card-note">{metric.note}</div>
-            </article>
+          {navItems.map((item) => (
+            <button key={item} className={section === item ? "nav-item active" : "nav-item"} onClick={() => setSection(item)}>
+              <span className="nav-symbol">{item === "Overview" ? "⌂" : item === "AI Employees" ? "◇" : item === "Tasks" ? "▤" : "⌘"}</span>
+              {item}
+            </button>
           ))}
-        </section>
-        <section className="section">
-          <div className="section-head"><h2>Workspace activity</h2><span className="tag">LIVE DATA — NOT CONNECTED</span></div>
-          <div className="empty">
-            <div>
-              <h3>Your command center is ready for its first employee.</h3>
-              <p>Next, we will build the provider-independent AI gateway and employee foundation. Every agent will have clear permissions, visible task steps, and approval gates for sensitive actions.</p>
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="connection"><span className="dot" /> Local workspace</div>
+          <div className="sidebar-caption">Provider-independent AI operations</div>
+        </div>
+      </aside>
+
+      <main className="main">
+        <header className="topbar">
+          <div><div className="eyebrow">STURM / WORKSPACE</div><div className="page-name">{section}</div></div>
+          <button className="refresh-button" onClick={() => void loadData()} disabled={loading}>↻ <span>Refresh</span></button>
+        </header>
+
+        {error && <div className="error-banner">{error}</div>}
+        {loading && <div className="loading-line">Syncing workspace data…</div>}
+
+        {section === "Overview" && (
+          <>
+            <div className="welcome">
+              <div><div className="eyebrow">COMMAND CENTER</div><h1>Your AI workforce,<br />under your control.</h1><p>Manage employees, assign work, and supervise execution from one workspace.</p></div>
+              <div className="welcome-mark">S<span>YSTEM</span></div>
             </div>
-            <button className="primary" disabled>Coming in next phase</button>
-          </div>
-        </section>
-        <div className="footer">STURM · Early foundation build · Secure by design, AI-provider independent.</div>
+            <section className="stats-grid">
+              <Stat label="Active employees" value={summary.active_employees} hint="Ready in your workspace" />
+              <Stat label="Pending tasks" value={summary.pending_tasks} hint="Waiting to be handled" />
+              <Stat label="In progress" value={summary.active_tasks} hint="Currently being worked on" />
+              <Stat label="Completed tasks" value={summary.completed_tasks} hint="Finished work items" />
+            </section>
+            <section className="content-section">
+              <div className="section-heading"><div><div className="eyebrow">OPERATIONS</div><h2>Recent tasks</h2></div><button className="text-button" onClick={() => setSection("Tasks")}>View all ↗</button></div>
+              {tasks.length === 0 ? <Empty title="Your task queue is clear" detail="Create your first task and assign it to an AI employee when ready." /> : <div className="list-card">{tasks.slice(0, 5).map((task) => <TaskRow key={task.id} task={task} employees={employees} />)}</div>}
+            </section>
+          </>
+        )}
+
+        {section === "AI Employees" && (
+          <section className="content-section first-section">
+            <div className="section-heading"><div><div className="eyebrow">YOUR TEAM</div><h1>AI Employees</h1><p className="section-description">Create specialized digital workers with clear responsibilities and instructions.</p></div></div>
+            <div className="two-column">
+              <div className="list-card employee-list">
+                {employees.length === 0 ? <Empty title="No employees yet" detail="Create your first employee using the form." /> : employees.map((employee) => <div className="employee-row" key={employee.id}><div className="avatar">{employee.name.slice(0, 1).toUpperCase()}</div><div className="employee-info"><strong>{employee.name}</strong><span>{employee.role}</span></div><span className={employee.status === "active" ? "status-pill online" : "status-pill"}>{employee.status}</span></div>)}
+              </div>
+              <form className="form-card" onSubmit={createEmployee}>
+                <div className="form-title">Create an employee</div>
+                <label>Name<input name="name" placeholder="e.g. Research Analyst" minLength={2} maxLength={120} required /></label>
+                <label>Role<input name="role" placeholder="e.g. Research" minLength={2} maxLength={80} required /></label>
+                <label>Description<textarea name="description" placeholder="What is this employee responsible for?" rows={3} /></label>
+                <label>Instructions<textarea name="instructions" placeholder="Describe how this employee should work…" rows={4} /></label>
+                <button className="primary" disabled={saving}>{saving ? "Creating…" : "Create employee"}</button>
+              </form>
+            </div>
+          </section>
+        )}
+
+        {section === "Tasks" && (
+          <section className="content-section first-section">
+            <div className="section-heading"><div><div className="eyebrow">WORK QUEUE</div><h1>Tasks</h1><p className="section-description">Create tasks, assign employees, and track their status.</p></div></div>
+            <div className="two-column">
+              <div className="list-card task-list">
+                {tasks.length === 0 ? <Empty title="No tasks created" detail="Add a task to start organizing work." /> : tasks.map((task) => <div className="task-card" key={task.id}><div className="task-card-top"><strong>{task.title}</strong><span className={`priority ${task.priority}`}>{task.priority}</span></div><p>{task.description || "No description provided."}</p><div className="task-card-bottom"><span>{employees.find((employee) => employee.id === task.employee_id)?.name ?? "Unassigned"}</span><select aria-label="Task status" value={task.status} onChange={(event) => void changeTaskStatus(task, event.target.value)}><option value="pending">Pending</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select></div></div>)}
+              </div>
+              <form className="form-card" onSubmit={createTask}>
+                <div className="form-title">Create a task</div>
+                <label>Task title<input name="title" placeholder="What needs to be done?" minLength={2} maxLength={200} required /></label>
+                <label>Description<textarea name="description" placeholder="Add context and expected result…" rows={4} /></label>
+                <label>Assign employee<select name="employee_id"><option value="">Unassigned</option>{employees.filter((employee) => employee.status === "active").map((employee) => <option key={employee.id} value={employee.id}>{employee.name} · {employee.role}</option>)}</select></label>
+                <label>Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+                <button className="primary" disabled={saving}>{saving ? "Creating…" : "Create task"}</button>
+              </form>
+            </div>
+          </section>
+        )}
+
+        {section === "AI Providers" && (
+          <section className="content-section first-section">
+            <div className="section-heading"><div><div className="eyebrow">MODEL CONNECTIONS</div><h1>AI Providers</h1><p className="section-description">Connected provider metadata. Credentials remain on the backend.</p></div></div>
+            <div className="list-card provider-list">
+              {providers.length === 0 ? <Empty title="No AI providers configured" detail="STURM can still manage employees and tasks. Add provider credentials in the backend environment when you are ready." /> : providers.map((provider) => <div className="provider-row" key={provider.name}><div className="provider-icon">✳</div><div className="employee-info"><strong>{provider.name}</strong><span>{provider.model}</span></div><span className={provider.enabled ? "status-pill online" : "status-pill"}>{provider.enabled ? "Enabled" : "Disabled"}</span></div>)}
+            </div>
+            <div className="notice"><strong>Security note</strong><span>Never paste API keys into the browser or frontend. Provider secrets belong in the backend environment or a future encrypted credentials vault.</span></div>
+          </section>
+        )}
+
+        <footer className="footer">STURM · Local MVP workspace · AI-provider independent by design</footer>
       </main>
     </div>
   );
+}
+
+function Stat({ label, value, hint }: { label: string; value: number; hint: string }) {
+  return <article className="stat-card"><div className="stat-label">{label}</div><div className="stat-value">{value}</div><div className="stat-hint">{hint}</div></article>;
+}
+
+function Empty({ title, detail }: { title: string; detail: string }) {
+  return <div className="empty"><div className="empty-icon">◇</div><strong>{title}</strong><p>{detail}</p></div>;
+}
+
+function TaskRow({ task, employees }: { task: Task; employees: Employee[] }) {
+  const employee = employees.find((item) => item.id === task.employee_id);
+  return <div className="task-row"><div className="task-row-icon">▤</div><div className="task-row-info"><strong>{task.title}</strong><span>{employee?.name ?? "Unassigned"}</span></div><span className="status-pill">{task.status.replace("_", " ")}</span></div>;
 }

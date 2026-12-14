@@ -15,7 +15,7 @@ STURM is a workspace for creating AI employees, assigning tasks, connecting mode
 ## MVP capabilities
 
 - Local workspace with persistent SQLite storage (PostgreSQL can be configured through `DATABASE_URL`).
-- Create, pause, and manage AI employees with role instructions.
+- Create, pause, and manage AI employees with role instructions, including 10 starter role templates.
 - Assign a preferred provider and optional model to each employee.
 - Create tasks, assign employees, execute tasks through the AI Gateway, and retain outputs.
 - Connect, edit, select, and remove AI providers from the dashboard.
@@ -63,12 +63,14 @@ Open **AI Providers** in the dashboard and provide a provider name, OpenAI-compa
 ## Main API
 
 - `GET/POST /api/v1/employees` — list and create employees.
+- `GET /api/v1/employees/templates` and `POST /api/v1/employees/templates/{template_id}` — browse and add starter employees.
 - `PATCH/DELETE /api/v1/employees/{id}` — update or remove employees.
 - `GET/POST /api/v1/tasks` — list and create tasks.
 - `PATCH /api/v1/tasks/{id}` — update task assignment/status.
 - `POST /api/v1/tasks/{id}/run` — execute a task using its assigned AI employee.
 - `GET/POST /api/v1/workflows` — list and create deterministic workflows.
 - `POST /api/v1/workflows/{id}/run` — execute a workflow.
+- `GET /api/v1/workflows/{id}/runs` — view execution history.
 - `GET /api/v1/approvals` — list pending human reviews.
 - `POST /api/v1/approvals/{id}/decision` — approve or reject a result.
 - `GET /api/v1/dashboard/summary` — workspace metrics.

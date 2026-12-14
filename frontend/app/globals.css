@@ -103,3 +103,13 @@ h2 { margin: 5px 0 0; font: 600 20px "Space Grotesk", sans-serif; }
 .task-result p { margin: 7px 0 0; color: #d3e6dc; font-size: 11px; line-height: 1.7; white-space: pre-wrap; }
 .task-error { margin-top: 10px; color: #ffb5ad; font-size: 10px; }
 @media (max-width: 500px) { .task-card-bottom { align-items: flex-start; flex-direction: column; } .task-actions { width: 100%; justify-content: space-between; } }
+
+.workflow-row { display: flex; align-items: center; gap: 12px; padding: 16px; border-bottom: 1px solid #202b3a; }
+.workflow-row:last-child { border-bottom: 0; }
+.workflow-icon { display: grid; place-items: center; flex-shrink: 0; width: 35px; height: 35px; border-radius: 9px; color: #b8c7f4; background: #24324a; font-size: 18px; }
+.workflow-actions { display: flex; align-items: center; gap: 7px; }
+.quiet-button { padding: 6px 8px; border: 1px solid #344257; border-radius: 7px; color: #aab6c8; background: transparent; font-size: 10px; }
+.quiet-button:hover { color: var(--text); background: #1a2638; }
+.employee-info small { color: #75859c; font-size: 9px; }
+.form-divider { padding-top: 5px; border-top: 1px solid #29364a; color: #8497b8; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+@media (max-width: 700px) { .workflow-row { flex-wrap: wrap; } .workflow-actions { width: 100%; justify-content: flex-end; } }

@@ -79,6 +79,7 @@ def run_workflow(workflow_id: str, db: Session = Depends(get_db)):
     db.add(run)
     db.commit()
     db.refresh(run)
+    run_id = run.id
 
     output = {"created_task_ids": [], "updated_task_ids": []}
     try:
@@ -127,7 +128,7 @@ def run_workflow(workflow_id: str, db: Session = Depends(get_db)):
         return run
     except Exception as exc:
         db.rollback()
-        failed_run = db.get(WorkflowRun, run.id)
+        failed_run = db.get(WorkflowRun, run_id)
         failed_run.status = "failed"
         failed_run.error = str(exc)
         failed_run.output = output

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Employee, Task, Workspace
+from app.db.models import ApprovalRequest, Employee, Task, Workspace
 from app.db.session import get_db
 from app.schemas.task import TaskCreate, TaskRead, TaskUpdate
 from app.services.ai_gateway import GatewayError, chat_completion
@@ -126,8 +126,19 @@ async def run_task(task_id: str, db: Session = Depends(get_db)):
         )
         content = result["message"].get("content", "")
         task.result = content if isinstance(content, str) else str(content)
-        task.status = "completed"
         task.error = None
+        if employee.requires_approval:
+            task.status = "awaiting_approval"
+            db.add(
+                ApprovalRequest(
+                    workspace_id=workspace.id,
+                    task_id=task.id,
+                    title=f"Review AI result: {task.title}",
+                    result_snapshot=task.result,
+                )
+            )
+        else:
+            task.status = "completed"
         db.commit()
         db.refresh(task)
         return task

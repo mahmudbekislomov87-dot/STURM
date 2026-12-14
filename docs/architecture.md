@@ -8,7 +8,7 @@ STURM is a workspace for people and organizations to coordinate AI employees and
 
 1. **Workspace persistence** — local default workspace and SQLAlchemy models; SQLite by default, configurable database URL.
 2. **AI provider gateway** — OpenAI-compatible chat-completions transport, provider selection, fallback, model override, and encrypted workspace credentials.
-3. **Employee runtime baseline** — employee instructions, provider/model preference, task assignment, execution, and saved results.
+3. **Employee runtime baseline** — ten starter templates, employee instructions, provider/model preference, task assignment, execution, and saved results.
 4. **Workflow engine baseline** — manually triggered deterministic steps for creating tasks and updating task statuses.
 5. **Approvals** — optional human review of AI employee results before tasks are marked completed.
 6. **Dashboard** — employee, task, workflow, provider, and approval views backed by API data.
@@ -36,7 +36,7 @@ A workflow stores a validated list of steps and can be manually run. Current saf
 - `create_task` — create a task, optionally assigned to an active employee.
 - `update_task_status` — update the status of a task in the same workspace.
 
-Workflow execution history records status, outputs, and failures. Scheduled triggers, branching, loops, webhooks, and external integrations are future work.
+Workflow execution history records status, outputs, and failures and is available through the API. Scheduled triggers, branching, loops, webhooks, and external integrations are future work.
 
 ## Delivery status
 

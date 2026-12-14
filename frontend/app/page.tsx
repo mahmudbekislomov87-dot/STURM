@@ -10,6 +10,7 @@ type Employee = {
   role: string;
   description: string;
   status: string;
+  requires_approval: boolean;
   provider_name: string | null;
   model_name: string | null;
 };
@@ -27,6 +28,8 @@ type Task = {
 
 type Workflow = { id: string; name: string; description: string; status: string; steps: Array<{ action: string; title?: string }> };
 
+type Approval = { id: string; task_id: string; title: string; result_snapshot: string; status: string; decision_note: string | null };
+
 type Provider = {
   name: string;
   model: string;
@@ -39,9 +42,10 @@ type Summary = {
   pending_tasks: number;
   active_tasks: number;
   completed_tasks: number;
+  pending_approvals: number;
 };
 
-type Section = "Overview" | "AI Employees" | "Tasks" | "Workflows" | "AI Providers";
+type Section = "Overview" | "AI Employees" | "Tasks" | "Workflows" | "Approvals" | "AI Providers";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${path}`, {
@@ -62,8 +66,9 @@ export default function DashboardPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  const [approvals, setApprovals] = useState<Approval[]>([]);
   const [summary, setSummary] = useState<Summary>({
-    active_employees: 0, pending_tasks: 0, active_tasks: 0, completed_tasks: 0,
+    active_employees: 0, pending_tasks: 0, active_tasks: 0, completed_tasks: 0, pending_approvals: 0,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -73,18 +78,20 @@ export default function DashboardPage() {
     setLoading(true);
     setError("");
     try {
-      const [employeeData, taskData, providerData, summaryData, workflowData] = await Promise.all([
+      const [employeeData, taskData, providerData, summaryData, workflowData, approvalData] = await Promise.all([
         request<Employee[]>("/employees"),
         request<Task[]>("/tasks"),
         request<{ providers: Provider[] }>("/ai/providers"),
         request<Summary>("/dashboard/summary"),
         request<Workflow[]>("/workflows"),
+        request<Approval[]>("/approvals"),
       ]);
       setEmployees(employeeData);
       setTasks(taskData);
       setProviders(providerData.providers);
       setSummary(summaryData);
       setWorkflows(workflowData);
+      setApprovals(approvalData);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not connect to STURM API");
     } finally {
@@ -107,6 +114,7 @@ export default function DashboardPage() {
           role: form.get("role"),
           description: form.get("description"),
           instructions: form.get("instructions"),
+          requires_approval: form.get("requires_approval") === "on",
         }),
       });
       event.currentTarget.reset();
@@ -200,6 +208,22 @@ export default function DashboardPage() {
     }
   }
 
+  async function decideApproval(approval: Approval, decision: "approved" | "rejected") {
+    setSaving(true);
+    setError("");
+    try {
+      await request(`/approvals/${approval.id}/decision`, {
+        method: "POST",
+        body: JSON.stringify({ decision }),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Approval could not be processed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function toggleWorkflow(workflow: Workflow) {
     setError("");
     try {
@@ -227,7 +251,7 @@ export default function DashboardPage() {
     }
   }
 
-  const navItems: Section[] = ["Overview", "AI Employees", "Tasks", "Workflows", "AI Providers"];
+  const navItems: Section[] = ["Overview", "AI Employees", "Tasks", "Workflows", "Approvals", "AI Providers"];
 
   return (
     <div className="shell">
@@ -237,7 +261,7 @@ export default function DashboardPage() {
         <nav className="nav">
           {navItems.map((item) => (
             <button key={item} className={section === item ? "nav-item active" : "nav-item"} onClick={() => setSection(item)}>
-              <span className="nav-symbol">{item === "Overview" ? "⌂" : item === "AI Employees" ? "◇" : item === "Tasks" ? "▤" : item === "Workflows" ? "↗" : "⌘"}</span>
+              <span className="nav-symbol">{item === "Overview" ? "⌂" : item === "AI Employees" ? "◇" : item === "Tasks" ? "▤" : item === "Workflows" ? "↗" : item === "Approvals" ? "✓" : "⌘"}</span>
               {item}
             </button>
           ))}
@@ -268,6 +292,7 @@ export default function DashboardPage() {
               <Stat label="Pending tasks" value={summary.pending_tasks} hint="Waiting to be handled" />
               <Stat label="In progress" value={summary.active_tasks} hint="Currently being worked on" />
               <Stat label="Completed tasks" value={summary.completed_tasks} hint="Finished work items" />
+              <Stat label="Awaiting approval" value={summary.pending_approvals} hint="Needs your review" />
             </section>
             <section className="content-section">
               <div className="section-heading"><div><div className="eyebrow">OPERATIONS</div><h2>Recent tasks</h2></div><button className="text-button" onClick={() => setSection("Tasks")}>View all ↗</button></div>
@@ -289,6 +314,7 @@ export default function DashboardPage() {
                 <label>Role<input name="role" placeholder="e.g. Research" minLength={2} maxLength={80} required /></label>
                 <label>Description<textarea name="description" placeholder="What is this employee responsible for?" rows={3} /></label>
                 <label>Instructions<textarea name="instructions" placeholder="Describe how this employee should work…" rows={4} /></label>
+                <label className="checkbox-label"><input type="checkbox" name="requires_approval" /> Require human approval before completing tasks</label>
                 <button className="primary" disabled={saving}>{saving ? "Creating…" : "Create employee"}</button>
               </form>
             </div>
@@ -300,7 +326,7 @@ export default function DashboardPage() {
             <div className="section-heading"><div><div className="eyebrow">WORK QUEUE</div><h1>Tasks</h1><p className="section-description">Create tasks, assign employees, and track their status.</p></div></div>
             <div className="two-column">
               <div className="list-card task-list">
-                {tasks.length === 0 ? <Empty title="No tasks created" detail="Add a task to start organizing work." /> : tasks.map((task) => <div className="task-card" key={task.id}><div className="task-card-top"><strong>{task.title}</strong><span className={`priority ${task.priority}`}>{task.priority}</span></div><p>{task.description || "No description provided."}</p><div className="task-card-bottom"><span>{employees.find((employee) => employee.id === task.employee_id)?.name ?? "Unassigned"}</span><div className="task-actions"><select aria-label="Task status" value={task.status} onChange={(event) => void changeTaskStatus(task, event.target.value)}><option value="pending">Pending</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select><button className="run-button" disabled={saving || !task.employee_id || !["pending", "failed"].includes(task.status)} onClick={() => void runTask(task)}>Run with AI</button></div></div>{task.result && <div className="task-result"><strong>Employee result</strong><p>{task.result}</p></div>}{task.error && <div className="task-error">{task.error}</div>}</div>)}
+                {tasks.length === 0 ? <Empty title="No tasks created" detail="Add a task to start organizing work." /> : tasks.map((task) => <div className="task-card" key={task.id}><div className="task-card-top"><strong>{task.title}</strong><span className={`priority ${task.priority}`}>{task.priority}</span></div><p>{task.description || "No description provided."}</p><div className="task-card-bottom"><span>{employees.find((employee) => employee.id === task.employee_id)?.name ?? "Unassigned"}</span><div className="task-actions"><select aria-label="Task status" value={task.status} onChange={(event) => void changeTaskStatus(task, event.target.value)}><option value="pending">Pending</option><option value="in_progress">In progress</option><option value="awaiting_approval">Awaiting approval</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select><button className="run-button" disabled={saving || !task.employee_id || !["pending", "failed"].includes(task.status)} onClick={() => void runTask(task)}>Run with AI</button></div></div>{task.result && <div className="task-result"><strong>Employee result</strong><p>{task.result}</p></div>}{task.error && <div className="task-error">{task.error}</div>}</div>)}
               </div>
               <form className="form-card" onSubmit={createTask}>
                 <div className="form-title">Create a task</div>
@@ -332,6 +358,15 @@ export default function DashboardPage() {
                 <label>Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
                 <button className="primary" disabled={saving}>{saving ? "Saving…" : "Create workflow"}</button>
               </form>
+            </div>
+          </section>
+        )}
+
+        {section === "Approvals" && (
+          <section className="content-section first-section">
+            <div className="section-heading"><div><div className="eyebrow">HUMAN CONTROL</div><h1>Approvals</h1><p className="section-description">Review AI employee outputs before they are marked complete.</p></div></div>
+            <div className="list-card approval-list">
+              {approvals.length === 0 ? <Empty title="Nothing needs approval" detail="When an employee has human review enabled, completed outputs will appear here." /> : approvals.map((approval) => <article className="approval-card" key={approval.id}><div className="approval-top"><div><strong>{approval.title}</strong><span>Task ID · {approval.task_id.slice(0, 8)}</span></div><span className="status-pill">{approval.status}</span></div><div className="approval-output">{approval.result_snapshot}</div><div className="approval-actions"><button className="quiet-button" disabled={saving} onClick={() => void decideApproval(approval, "rejected")}>Reject</button><button className="primary" disabled={saving} onClick={() => void decideApproval(approval, "approved")}>Approve result</button></div></article>)}
             </div>
           </section>
         )}

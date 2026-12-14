@@ -54,6 +54,7 @@ async def chat_completion(
     *,
     messages: list[dict[str, str]],
     provider_name: str | None = None,
+    model_name: str | None = None,
     temperature: float = 0.7,
     max_tokens: int = 800,
 ) -> dict[str, Any]:
@@ -66,12 +67,15 @@ async def chat_completion(
         preferred = [p for p in providers if p.name == preferred_name]
         remaining = [p for p in providers if p.name != preferred_name]
         providers = preferred + remaining
+        if not preferred:
+            raise GatewayError(f"Requested provider '{preferred_name}' is not configured or enabled.")
 
     failures: list[str] = []
     timeout = httpx.Timeout(45.0, connect=10.0)
 
     async with httpx.AsyncClient(timeout=timeout) as client:
         for provider in providers:
+            selected_model = model_name or provider.model
             try:
                 response = await client.post(
                     f"{provider.base_url}/chat/completions",
@@ -80,7 +84,7 @@ async def chat_completion(
                         "Content-Type": "application/json",
                     },
                     json={
-                        "model": provider.model,
+                        "model": selected_model,
                         "messages": messages,
                         "temperature": temperature,
                         "max_tokens": max_tokens,
@@ -94,7 +98,7 @@ async def chat_completion(
                 message = choices[0].get("message", {})
                 return {
                     "provider": provider.name,
-                    "model": provider.model,
+                    "model": selected_model,
                     "message": message,
                     "usage": data.get("usage"),
                     "fallback_used": bool(failures),

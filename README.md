@@ -18,7 +18,7 @@ STURM is a workspace for creating AI employees, assigning tasks, connecting mode
 - Create, pause, and manage AI employees with role instructions, including 10 starter role templates.
 - Assign a preferred provider and optional model to each employee.
 - Create tasks, assign employees, execute tasks through the AI Gateway, and retain outputs.
-- Connect, edit, select, and remove AI providers from the dashboard.
+- Connect, choose a default, and remove workspace AI providers from the dashboard; the API also supports provider updates and key rotation.
 - Automatic fallback to other enabled providers when a provider request fails.
 - Build and manually run deterministic workflows that create tasks or update task statuses.
 - Require human approval for selected employees and approve/reject their generated results.

@@ -138,6 +138,19 @@ export default function DashboardPage() {
     }
   }
 
+  async function updateEmployee(employee: Employee, changes: Partial<Employee>) {
+    setError("");
+    try {
+      await request<Employee>(`/employees/${employee.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(changes),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Employee could not be updated");
+    }
+  }
+
   async function addEmployeeTemplate(template: EmployeeTemplate) {
     setSaving(true);
     setError("");
@@ -390,7 +403,7 @@ export default function DashboardPage() {
             </div>
             <div className="two-column">
               <div className="list-card employee-list">
-                {employees.length === 0 ? <Empty title="No employees yet" detail="Create your first employee using the form." /> : employees.map((employee) => <div className="employee-row" key={employee.id}><div className="avatar">{employee.name.slice(0, 1).toUpperCase()}</div><div className="employee-info"><strong>{employee.name}</strong><span>{employee.role}</span></div><span className={employee.status === "active" ? "status-pill online" : "status-pill"}>{employee.status}</span></div>)}
+                {employees.length === 0 ? <Empty title="No employees yet" detail="Create your first employee using the form." /> : employees.map((employee) => <div className="employee-row" key={employee.id}><div className="avatar">{employee.name.slice(0, 1).toUpperCase()}</div><div className="employee-info"><strong>{employee.name}</strong><span>{employee.role}{employee.requires_approval ? " · Human review" : ""}</span></div><span className={employee.status === "active" ? "status-pill online" : "status-pill"}>{employee.status}</span><div className="employee-actions"><button className="quiet-button" onClick={() => void updateEmployee(employee, { status: employee.status === "active" ? "paused" : "active" })}>{employee.status === "active" ? "Pause" : "Activate"}</button><button className="quiet-button" onClick={() => void updateEmployee(employee, { requires_approval: !employee.requires_approval })}>{employee.requires_approval ? "Review on" : "Review off"}</button></div></div>)}
               </div>
               <form className="form-card" onSubmit={createEmployee}>
                 <div className="form-title">Create an employee</div>

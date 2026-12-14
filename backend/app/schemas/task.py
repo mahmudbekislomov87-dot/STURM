@@ -12,7 +12,7 @@ class TaskCreate(BaseModel):
 
 class TaskUpdate(BaseModel):
     employee_id: str | None = None
-    status: str | None = Field(default=None, pattern="^(pending|in_progress|completed|failed|cancelled)$")
+    status: str | None = Field(default=None, pattern="^(pending|in_progress|awaiting_approval|completed|failed|cancelled)$")
     priority: str | None = Field(default=None, pattern="^(low|normal|high|urgent)$")
 
 

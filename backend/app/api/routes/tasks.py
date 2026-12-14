@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.db.models import Employee, Task, Workspace
 from app.db.session import get_db
 from app.schemas.task import TaskCreate, TaskRead, TaskUpdate
+from app.services.ai_gateway import GatewayError, chat_completion
 
 router = APIRouter()
 
@@ -68,3 +69,75 @@ def update_task(task_id: str, payload: TaskUpdate, db: Session = Depends(get_db)
     db.commit()
     db.refresh(task)
     return task
+
+
+@router.post("/{task_id}/run", response_model=TaskRead)
+async def run_task(task_id: str, db: Session = Depends(get_db)):
+    workspace = default_workspace(db)
+    task = db.scalar(select(Task).where(Task.id == task_id, Task.workspace_id == workspace.id))
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.status not in {"pending", "failed"}:
+        raise HTTPException(status_code=409, detail=f"Task cannot run from status '{task.status}'")
+    if not task.employee_id:
+        raise HTTPException(status_code=409, detail="Assign an AI employee before running this task")
+
+    employee = db.scalar(
+        select(Employee).where(
+            Employee.id == task.employee_id,
+            Employee.workspace_id == workspace.id,
+        )
+    )
+    if employee is None:
+        raise HTTPException(status_code=404, detail="Assigned employee not found")
+    if employee.status != "active":
+        raise HTTPException(status_code=409, detail="Assigned employee is paused")
+
+    task.status = "in_progress"
+    task.error = None
+    db.commit()
+
+    system_prompt = employee.instructions.strip() or (
+        f"You are {employee.name}, an AI employee specializing in {employee.role}. "
+        f"{employee.description}".strip()
+    )
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                system_prompt
+                + "\nWork only on the task described. Be accurate, state assumptions, "
+                "and never claim to have performed external actions."
+            ),
+        },
+        {
+            "role": "user",
+            "content": f"Task: {task.title}\n\nContext and requirements:\n{task.description or 'No additional context.'}",
+        },
+    ]
+
+    try:
+        result = await chat_completion(
+            messages=messages,
+            provider_name=employee.provider_name,
+            model_name=employee.model_name,
+            temperature=0.4,
+            max_tokens=2_000,
+        )
+        content = result["message"].get("content", "")
+        task.result = content if isinstance(content, str) else str(content)
+        task.status = "completed"
+        task.error = None
+        db.commit()
+        db.refresh(task)
+        return task
+    except GatewayError as exc:
+        task.status = "failed"
+        task.error = str(exc)
+        db.commit()
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception:
+        task.status = "failed"
+        task.error = "Unexpected execution error. Check the backend logs."
+        db.commit()
+        raise HTTPException(status_code=500, detail=task.error)

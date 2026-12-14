@@ -92,3 +92,36 @@ def test_employee_output_waits_for_human_approval(monkeypatch, client):
     reviewed_task = next(item for item in tasks if item["id"] == task_id)
     assert reviewed_task["status"] == "completed"
     assert reviewed_task["result"] == "A reviewed draft result."
+
+
+def test_provider_credentials_are_encrypted_and_not_returned(client):
+    from app.core.security import decrypt_secret
+    from app.db.models import ProviderCredential
+    from app.db.session import SessionLocal
+
+    secret = "sturm-test-secret-key"
+    response = client.post(
+        "/api/v1/ai/providers",
+        json={
+            "name": "workspace-test-provider",
+            "base_url": "https://example.test/v1",
+            "api_key": secret,
+            "model": "test-model",
+            "enabled": True,
+            "is_default": True,
+        },
+    )
+
+    assert response.status_code == 201
+    assert "api_key" not in response.json()
+    provider_id = response.json()["id"]
+
+    with SessionLocal() as db:
+        record = db.get(ProviderCredential, provider_id)
+        assert record is not None
+        assert record.api_key_encrypted != secret
+        assert decrypt_secret(record.api_key_encrypted) == secret
+
+    list_response = client.get("/api/v1/ai/providers")
+    listed = next(item for item in list_response.json()["providers"] if item["id"] == provider_id)
+    assert "api_key" not in listed

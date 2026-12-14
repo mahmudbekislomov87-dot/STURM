@@ -124,3 +124,8 @@ h2 { margin: 5px 0 0; font: 600 20px "Space Grotesk", sans-serif; }
 .approval-top span:not(.status-pill) { color: #718096; font-size: 9px; }
 .approval-output { max-height: 240px; overflow: auto; margin: 14px 0; padding: 13px; border: 1px solid #29364a; border-radius: 8px; color: #c8d3e3; background: #0b121d; font-size: 11px; line-height: 1.7; white-space: pre-wrap; }
 .approval-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.provider-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); align-items: start; gap: 18px; }
+.default-label { display: inline-block; margin-left: 6px; padding: 3px 5px; border-radius: 4px; color: #c5d1ff; background: #29395a; font-size: 8px; letter-spacing: .8px; vertical-align: 1px; }
+.employee-info small { overflow-wrap: anywhere; color: #718096; font-size: 9px; }
+@media (max-width: 1100px) { .provider-layout { grid-template-columns: 1fr; } }

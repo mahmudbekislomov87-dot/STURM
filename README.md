@@ -12,6 +12,8 @@ STURM is a workspace for creating AI employees, assigning tasks, connecting mode
 - **Secure by default:** provider API keys are encrypted in the backend and never returned to the browser.
 - **Visible execution:** tasks, results, failures, and workflow runs are represented in the workspace.
 
+See [docs/mvp-checklist.md](docs/mvp-checklist.md) for the implemented scope and remaining release requirements.
+
 ## MVP capabilities
 
 - Local workspace with persistent SQLite storage (PostgreSQL can be configured through `DATABASE_URL`).

@@ -1,4 +1,5 @@
 from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -24,5 +25,7 @@ class TaskRead(BaseModel):
     description: str
     status: str
     priority: str
+    result: str | None
+    error: str | None
     created_at: datetime
     updated_at: datetime

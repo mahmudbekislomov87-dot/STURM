@@ -64,6 +64,12 @@ def get_providers(db: Session | None = None) -> list[ProviderConfig]:
                     source="workspace",
                 )
 
+    if any(provider.is_default and provider.source == "workspace" for provider in by_name.values()):
+        by_name = {
+            name: (provider if provider.source == "workspace" else ProviderConfig(**{**provider.__dict__, "is_default": False}))
+            for name, provider in by_name.items()
+        }
+
     return sorted(by_name.values(), key=lambda item: item.is_default, reverse=True)
 
 

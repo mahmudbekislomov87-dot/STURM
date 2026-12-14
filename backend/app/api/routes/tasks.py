@@ -55,6 +55,8 @@ def update_task(task_id: str, payload: TaskUpdate, db: Session = Depends(get_db)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
     changes = payload.model_dump(exclude_unset=True)
+    if task.status == "awaiting_approval" and "status" in changes:
+        raise HTTPException(status_code=409, detail="Resolve this task through the approval queue")
     if changes.get("employee_id"):
         employee = db.scalar(
             select(Employee).where(

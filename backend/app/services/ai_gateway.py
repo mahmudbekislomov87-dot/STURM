@@ -19,6 +19,7 @@ class ProviderConfig:
     enabled: bool = True
     is_default: bool = False
     source: str = "environment"
+    id: str | None = None
 
 
 class GatewayError(Exception):
@@ -62,6 +63,7 @@ def get_providers(db: Session | None = None) -> list[ProviderConfig]:
                     enabled=record.enabled,
                     is_default=record.is_default,
                     source="workspace",
+                    id=record.id,
                 )
 
     if any(provider.is_default and provider.source == "workspace" for provider in by_name.values()):
@@ -77,6 +79,7 @@ def public_provider_list(db: Session | None = None) -> list[dict[str, Any]]:
     """Return safe provider metadata; never return credentials."""
     return [
         {
+            "id": provider.id,
             "name": provider.name,
             "base_url": provider.base_url,
             "model": provider.model,

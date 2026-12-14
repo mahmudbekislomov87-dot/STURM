@@ -66,7 +66,7 @@ def get_providers(db: Session | None = None) -> list[ProviderConfig]:
                     id=record.id,
                 )
 
-    if any(provider.is_default and provider.source == "workspace" for provider in by_name.values()):
+    if any(provider.is_default and provider.enabled and provider.source == "workspace" for provider in by_name.values()):
         by_name = {
             name: (provider if provider.source == "workspace" else replace(provider, is_default=False))
             for name, provider in by_name.items()

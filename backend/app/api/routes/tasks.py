@@ -22,7 +22,7 @@ def list_tasks(status_filter: str | None = None, db: Session = Depends(get_db)):
     workspace = default_workspace(db)
     query = select(Task).where(Task.workspace_id == workspace.id)
     if status_filter:
-        allowed = {"pending", "in_progress", "completed", "failed", "cancelled"}
+        allowed = {"pending", "in_progress", "awaiting_approval", "completed", "failed", "cancelled"}
         if status_filter not in allowed:
             raise HTTPException(status_code=422, detail="Invalid task status filter")
         query = query.where(Task.status == status_filter)

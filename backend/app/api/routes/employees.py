@@ -1,0 +1,63 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models import Employee, Workspace
+from app.db.session import get_db
+from app.schemas.employee import EmployeeCreate, EmployeeRead, EmployeeUpdate
+
+router = APIRouter()
+
+
+def default_workspace(db: Session) -> Workspace:
+    workspace = db.scalar(select(Workspace).where(Workspace.slug == "default"))
+    if workspace is None:
+        raise HTTPException(status_code=503, detail="Workspace is not initialized")
+    return workspace
+
+
+@router.get("", response_model=list[EmployeeRead])
+def list_employees(db: Session = Depends(get_db)):
+    workspace = default_workspace(db)
+    return db.scalars(
+        select(Employee).where(Employee.workspace_id == workspace.id).order_by(Employee.created_at.desc())
+    ).all()
+
+
+@router.post("", response_model=EmployeeRead, status_code=status.HTTP_201_CREATED)
+def create_employee(payload: EmployeeCreate, db: Session = Depends(get_db)):
+    workspace = default_workspace(db)
+    employee = Employee(workspace_id=workspace.id, **payload.model_dump())
+    db.add(employee)
+    db.commit()
+    db.refresh(employee)
+    return employee
+
+
+@router.patch("/{employee_id}", response_model=EmployeeRead)
+def update_employee(employee_id: str, payload: EmployeeUpdate, db: Session = Depends(get_db)):
+    workspace = default_workspace(db)
+    employee = db.scalar(
+        select(Employee).where(Employee.id == employee_id, Employee.workspace_id == workspace.id)
+    )
+    if employee is None:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(employee, key, value)
+    db.commit()
+    db.refresh(employee)
+    return employee
+
+
+@router.delete("/{employee_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_employee(employee_id: str, db: Session = Depends(get_db)):
+    workspace = default_workspace(db)
+    employee = db.scalar(
+        select(Employee).where(Employee.id == employee_id, Employee.workspace_id == workspace.id)
+    )
+    if employee is None:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    if employee.tasks:
+        raise HTTPException(status_code=409, detail="Reassign or remove this employee's tasks first")
+    db.delete(employee)
+    db.commit()

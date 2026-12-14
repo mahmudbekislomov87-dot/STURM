@@ -94,8 +94,9 @@ async def update_provider(
     workspace = default_workspace(db)
     provider = find_provider(db, workspace, provider_id)
     changes = payload.model_dump(exclude_unset=True)
-    if "api_key" in changes and changes["api_key"]:
-        provider.api_key_encrypted = encrypt_secret(changes.pop("api_key"))
+    api_key = changes.pop("api_key", None)
+    if api_key:
+        provider.api_key_encrypted = encrypt_secret(api_key)
     if "base_url" in changes and changes["base_url"] is not None:
         changes["base_url"] = str(changes["base_url"]).rstrip("/")
     if changes.get("is_default") is True and not changes.get("enabled", provider.enabled):

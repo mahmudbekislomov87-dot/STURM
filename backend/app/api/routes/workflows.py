@@ -59,6 +59,24 @@ def update_workflow(workflow_id: str, payload: WorkflowUpdate, db: Session = Dep
     return workflow
 
 
+@router.get("/{workflow_id}/runs", response_model=list[WorkflowRunRead])
+def list_workflow_runs(workflow_id: str, db: Session = Depends(get_db)):
+    workspace = default_workspace(db)
+    workflow = db.scalar(
+        select(Workflow).where(Workflow.id == workflow_id, Workflow.workspace_id == workspace.id)
+    )
+    if workflow is None:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    return db.scalars(
+        select(WorkflowRun)
+        .where(
+            WorkflowRun.workflow_id == workflow.id,
+            WorkflowRun.workspace_id == workspace.id,
+        )
+        .order_by(WorkflowRun.started_at.desc())
+    ).all()
+
+
 @router.post("/{workflow_id}/run", response_model=WorkflowRunRead)
 def run_workflow(workflow_id: str, db: Session = Depends(get_db)):
     workspace = default_workspace(db)

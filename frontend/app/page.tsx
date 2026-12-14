@@ -25,6 +25,8 @@ type Task = {
   error: string | null;
 };
 
+type Workflow = { id: string; name: string; description: string; status: string; steps: Array<{ action: string; title?: string }> };
+
 type Provider = {
   name: string;
   model: string;
@@ -39,7 +41,7 @@ type Summary = {
   completed_tasks: number;
 };
 
-type Section = "Overview" | "AI Employees" | "Tasks" | "AI Providers";
+type Section = "Overview" | "AI Employees" | "Tasks" | "Workflows" | "AI Providers";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${path}`, {
@@ -59,6 +61,7 @@ export default function DashboardPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
+  const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [summary, setSummary] = useState<Summary>({
     active_employees: 0, pending_tasks: 0, active_tasks: 0, completed_tasks: 0,
   });
@@ -70,16 +73,18 @@ export default function DashboardPage() {
     setLoading(true);
     setError("");
     try {
-      const [employeeData, taskData, providerData, summaryData] = await Promise.all([
+      const [employeeData, taskData, providerData, summaryData, workflowData] = await Promise.all([
         request<Employee[]>("/employees"),
         request<Task[]>("/tasks"),
         request<{ providers: Provider[] }>("/ai/providers"),
         request<Summary>("/dashboard/summary"),
+        request<Workflow[]>("/workflows"),
       ]);
       setEmployees(employeeData);
       setTasks(taskData);
       setProviders(providerData.providers);
       setSummary(summaryData);
+      setWorkflows(workflowData);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not connect to STURM API");
     } finally {
@@ -151,6 +156,63 @@ export default function DashboardPage() {
     }
   }
 
+  async function createWorkflow(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const employeeId = String(form.get("employee_id") ?? "");
+    setSaving(true);
+    setError("");
+    try {
+      await request<Workflow>("/workflows", {
+        method: "POST",
+        body: JSON.stringify({
+          name: form.get("name"),
+          description: form.get("description"),
+          steps: [{
+            action: "create_task",
+            title: form.get("task_title"),
+            description: form.get("task_description"),
+            employee_id: employeeId || null,
+            priority: form.get("priority"),
+          }],
+        }),
+      });
+      event.currentTarget.reset();
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Workflow could not be created");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function runWorkflow(workflow: Workflow) {
+    setSaving(true);
+    setError("");
+    try {
+      await request(`/workflows/${workflow.id}/run`, { method: "POST" });
+      await loadData();
+      setSection("Tasks");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Workflow execution failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleWorkflow(workflow: Workflow) {
+    setError("");
+    try {
+      await request(`/workflows/${workflow.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: workflow.status === "enabled" ? "paused" : "enabled" }),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Workflow could not be updated");
+    }
+  }
+
   async function runTask(task: Task) {
     setSaving(true);
     setError("");
@@ -165,7 +227,7 @@ export default function DashboardPage() {
     }
   }
 
-  const navItems: Section[] = ["Overview", "AI Employees", "Tasks", "AI Providers"];
+  const navItems: Section[] = ["Overview", "AI Employees", "Tasks", "Workflows", "AI Providers"];
 
   return (
     <div className="shell">
@@ -175,7 +237,7 @@ export default function DashboardPage() {
         <nav className="nav">
           {navItems.map((item) => (
             <button key={item} className={section === item ? "nav-item active" : "nav-item"} onClick={() => setSection(item)}>
-              <span className="nav-symbol">{item === "Overview" ? "⌂" : item === "AI Employees" ? "◇" : item === "Tasks" ? "▤" : "⌘"}</span>
+              <span className="nav-symbol">{item === "Overview" ? "⌂" : item === "AI Employees" ? "◇" : item === "Tasks" ? "▤" : item === "Workflows" ? "↗" : "⌘"}</span>
               {item}
             </button>
           ))}
@@ -247,6 +309,28 @@ export default function DashboardPage() {
                 <label>Assign employee<select name="employee_id"><option value="">Unassigned</option>{employees.filter((employee) => employee.status === "active").map((employee) => <option key={employee.id} value={employee.id}>{employee.name} · {employee.role}</option>)}</select></label>
                 <label>Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
                 <button className="primary" disabled={saving}>{saving ? "Creating…" : "Create task"}</button>
+              </form>
+            </div>
+          </section>
+        )}
+
+        {section === "Workflows" && (
+          <section className="content-section first-section">
+            <div className="section-heading"><div><div className="eyebrow">AUTOMATION BUILDER</div><h1>Workflows</h1><p className="section-description">Build repeatable task flows that run deterministically without requiring an AI model.</p></div></div>
+            <div className="two-column">
+              <div className="list-card workflow-list">
+                {workflows.length === 0 ? <Empty title="No workflows yet" detail="Create a workflow to automatically generate and assign tasks." /> : workflows.map((workflow) => <div className="workflow-row" key={workflow.id}><div className="workflow-icon">↗</div><div className="employee-info"><strong>{workflow.name}</strong><span>{workflow.description || `${workflow.steps.length} configured step(s)`}</span><small>{workflow.steps.length} step(s)</small></div><div className="workflow-actions"><span className={workflow.status === "enabled" ? "status-pill online" : "status-pill"}>{workflow.status}</span><button className="run-button" disabled={saving || workflow.status !== "enabled"} onClick={() => void runWorkflow(workflow)}>Run</button><button className="quiet-button" onClick={() => void toggleWorkflow(workflow)}>{workflow.status === "enabled" ? "Pause" : "Enable"}</button></div></div>)}
+              </div>
+              <form className="form-card" onSubmit={createWorkflow}>
+                <div className="form-title">Create a workflow</div>
+                <label>Workflow name<input name="name" placeholder="e.g. Weekly research brief" minLength={2} maxLength={120} required /></label>
+                <label>Description<textarea name="description" placeholder="What should this workflow achieve?" rows={2} /></label>
+                <div className="form-divider">STEP 1 · CREATE TASK</div>
+                <label>Task title<input name="task_title" placeholder="e.g. Prepare weekly report" minLength={2} maxLength={200} required /></label>
+                <label>Task instructions<textarea name="task_description" placeholder="Describe the task…" rows={3} /></label>
+                <label>Assign employee<select name="employee_id"><option value="">Unassigned</option>{employees.filter((employee) => employee.status === "active").map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>
+                <label>Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+                <button className="primary" disabled={saving}>{saving ? "Saving…" : "Create workflow"}</button>
               </form>
             </div>
           </section>

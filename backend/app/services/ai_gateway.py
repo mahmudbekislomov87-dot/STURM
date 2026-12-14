@@ -2,8 +2,12 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.security import decrypt_secret
+from app.db.models import ProviderCredential, Workspace
 
 
 @dataclass(frozen=True)
@@ -13,14 +17,16 @@ class ProviderConfig:
     api_key: str
     model: str
     enabled: bool = True
+    is_default: bool = False
+    source: str = "environment"
 
 
 class GatewayError(Exception):
     """Raised when no configured AI provider can complete a request."""
 
 
-def get_providers() -> list[ProviderConfig]:
-    providers: list[ProviderConfig] = []
+def get_providers(db: Session | None = None) -> list[ProviderConfig]:
+    by_name: dict[str, ProviderConfig] = {}
     for item in settings.configured_ai_providers():
         try:
             provider = ProviderConfig(
@@ -29,46 +35,77 @@ def get_providers() -> list[ProviderConfig]:
                 api_key=str(item["api_key"]),
                 model=str(item["model"]),
                 enabled=bool(item.get("enabled", True)),
+                is_default=str(item["name"]) == settings.ai_default_provider,
+                source="environment",
             )
         except (KeyError, TypeError):
             continue
         if provider.name and provider.base_url and provider.api_key and provider.model:
-            providers.append(provider)
-    return providers
+            by_name[provider.name] = provider
+
+    if db is not None:
+        workspace = db.scalar(select(Workspace).where(Workspace.slug == "default"))
+        if workspace is not None:
+            records = db.scalars(
+                select(ProviderCredential).where(ProviderCredential.workspace_id == workspace.id)
+            ).all()
+            for record in records:
+                try:
+                    secret = decrypt_secret(record.api_key_encrypted)
+                except ValueError:
+                    continue
+                by_name[record.name] = ProviderConfig(
+                    name=record.name,
+                    base_url=record.base_url.rstrip("/"),
+                    api_key=secret,
+                    model=record.model,
+                    enabled=record.enabled,
+                    is_default=record.is_default,
+                    source="workspace",
+                )
+
+    return sorted(by_name.values(), key=lambda item: item.is_default, reverse=True)
 
 
-def public_provider_list() -> list[dict[str, Any]]:
+def public_provider_list(db: Session | None = None) -> list[dict[str, Any]]:
     """Return safe provider metadata; never return credentials."""
     return [
         {
             "name": provider.name,
+            "base_url": provider.base_url,
             "model": provider.model,
             "enabled": provider.enabled,
             "configured": True,
+            "is_default": provider.is_default,
+            "source": provider.source,
         }
-        for provider in get_providers()
+        for provider in get_providers(db)
     ]
 
 
 async def chat_completion(
     *,
     messages: list[dict[str, str]],
+    db: Session | None = None,
     provider_name: str | None = None,
     model_name: str | None = None,
     temperature: float = 0.7,
     max_tokens: int = 800,
 ) -> dict[str, Any]:
-    providers = [provider for provider in get_providers() if provider.enabled]
+    providers = [provider for provider in get_providers(db) if provider.enabled]
     if not providers:
         raise GatewayError("No AI providers are configured.")
 
-    preferred_name = provider_name or settings.ai_default_provider
+    preferred_name = provider_name or next(
+        (provider.name for provider in providers if provider.is_default),
+        settings.ai_default_provider,
+    )
     if preferred_name:
         preferred = [p for p in providers if p.name == preferred_name]
         remaining = [p for p in providers if p.name != preferred_name]
-        providers = preferred + remaining
-        if not preferred:
+        if provider_name and not preferred:
             raise GatewayError(f"Requested provider '{preferred_name}' is not configured or enabled.")
+        providers = preferred + remaining
 
     failures: list[str] = []
     timeout = httpx.Timeout(45.0, connect=10.0)

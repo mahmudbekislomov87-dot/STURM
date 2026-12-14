@@ -21,6 +21,8 @@ type Task = {
   employee_id: string | null;
   status: string;
   priority: string;
+  result: string | null;
+  error: string | null;
 };
 
 type Provider = {
@@ -149,6 +151,20 @@ export default function DashboardPage() {
     }
   }
 
+  async function runTask(task: Task) {
+    setSaving(true);
+    setError("");
+    try {
+      await request<Task>(`/tasks/${task.id}/run`, { method: "POST" });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Task execution failed");
+      await loadData();
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const navItems: Section[] = ["Overview", "AI Employees", "Tasks", "AI Providers"];
 
   return (
@@ -222,7 +238,7 @@ export default function DashboardPage() {
             <div className="section-heading"><div><div className="eyebrow">WORK QUEUE</div><h1>Tasks</h1><p className="section-description">Create tasks, assign employees, and track their status.</p></div></div>
             <div className="two-column">
               <div className="list-card task-list">
-                {tasks.length === 0 ? <Empty title="No tasks created" detail="Add a task to start organizing work." /> : tasks.map((task) => <div className="task-card" key={task.id}><div className="task-card-top"><strong>{task.title}</strong><span className={`priority ${task.priority}`}>{task.priority}</span></div><p>{task.description || "No description provided."}</p><div className="task-card-bottom"><span>{employees.find((employee) => employee.id === task.employee_id)?.name ?? "Unassigned"}</span><select aria-label="Task status" value={task.status} onChange={(event) => void changeTaskStatus(task, event.target.value)}><option value="pending">Pending</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select></div></div>)}
+                {tasks.length === 0 ? <Empty title="No tasks created" detail="Add a task to start organizing work." /> : tasks.map((task) => <div className="task-card" key={task.id}><div className="task-card-top"><strong>{task.title}</strong><span className={`priority ${task.priority}`}>{task.priority}</span></div><p>{task.description || "No description provided."}</p><div className="task-card-bottom"><span>{employees.find((employee) => employee.id === task.employee_id)?.name ?? "Unassigned"}</span><div className="task-actions"><select aria-label="Task status" value={task.status} onChange={(event) => void changeTaskStatus(task, event.target.value)}><option value="pending">Pending</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select><button className="run-button" disabled={saving || !task.employee_id || !["pending", "failed"].includes(task.status)} onClick={() => void runTask(task)}>Run with AI</button></div></div>{task.result && <div className="task-result"><strong>Employee result</strong><p>{task.result}</p></div>}{task.error && <div className="task-error">{task.error}</div>}</div>)}
               </div>
               <form className="form-card" onSubmit={createTask}>
                 <div className="form-title">Create a task</div>

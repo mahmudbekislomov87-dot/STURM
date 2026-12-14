@@ -118,6 +118,8 @@ export default function DashboardPage() {
           role: form.get("role"),
           description: form.get("description"),
           instructions: form.get("instructions"),
+          provider_name: form.get("provider_name") || null,
+          model_name: form.get("model_name") || null,
           requires_approval: form.get("requires_approval") === "on",
         }),
       });
@@ -355,6 +357,8 @@ export default function DashboardPage() {
                 <label>Role<input name="role" placeholder="e.g. Research" minLength={2} maxLength={80} required /></label>
                 <label>Description<textarea name="description" placeholder="What is this employee responsible for?" rows={3} /></label>
                 <label>Instructions<textarea name="instructions" placeholder="Describe how this employee should work…" rows={4} /></label>
+                <label>Preferred provider<select name="provider_name"><option value="">Workspace default</option>{providers.filter((provider) => provider.enabled).map((provider) => <option key={provider.name} value={provider.name}>{provider.name} · {provider.model}</option>)}</select></label>
+                <label>Model override (optional)<input name="model_name" placeholder="Use provider default model" maxLength={120} /></label>
                 <label className="checkbox-label"><input type="checkbox" name="requires_approval" /> Require human approval before completing tasks</label>
                 <button className="primary" disabled={saving}>{saving ? "Creating…" : "Create employee"}</button>
               </form>

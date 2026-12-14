@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, AnyAnyHttpUrl
 
 
 class ProviderCreate(BaseModel):

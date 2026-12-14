@@ -111,10 +111,15 @@ async def chat_completion(
     )
     if preferred_name:
         preferred = [p for p in providers if p.name == preferred_name]
-        remaining = [p for p in providers if p.name != preferred_name]
         if provider_name and not preferred:
             raise GatewayError(f"Requested provider '{preferred_name}' is not configured or enabled.")
+        if not preferred:
+            preferred_name = providers[0].name
+            preferred = [providers[0]]
+        remaining = [p for p in providers if p.name != preferred_name]
         providers = preferred + remaining
+    else:
+        preferred_name = providers[0].name
 
     failures: list[str] = []
     timeout = httpx.Timeout(45.0, connect=10.0)

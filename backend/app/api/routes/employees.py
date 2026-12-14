@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.db.models import Employee, Workspace
 from app.db.session import get_db
 from app.schemas.employee import EmployeeCreate, EmployeeRead, EmployeeUpdate
+from app.services.employee_templates import EMPLOYEE_TEMPLATES
 
 router = APIRouter()
 
@@ -28,6 +29,38 @@ def list_employees(db: Session = Depends(get_db)):
 def create_employee(payload: EmployeeCreate, db: Session = Depends(get_db)):
     workspace = default_workspace(db)
     employee = Employee(workspace_id=workspace.id, **payload.model_dump())
+    db.add(employee)
+    db.commit()
+    db.refresh(employee)
+    return employee
+
+
+@router.get("/templates")
+def list_employee_templates():
+    return [
+        {
+            "id": item["id"],
+            "name": item["name"],
+            "role": item["role"],
+            "description": item["description"],
+        }
+        for item in EMPLOYEE_TEMPLATES
+    ]
+
+
+@router.post("/templates/{template_id}", response_model=EmployeeRead, status_code=status.HTTP_201_CREATED)
+def create_employee_from_template(template_id: str, db: Session = Depends(get_db)):
+    workspace = default_workspace(db)
+    template = next((item for item in EMPLOYEE_TEMPLATES if item["id"] == template_id), None)
+    if template is None:
+        raise HTTPException(status_code=404, detail="Employee template not found")
+    employee = Employee(
+        workspace_id=workspace.id,
+        name=template["name"],
+        role=template["role"],
+        description=template["description"],
+        instructions=template["instructions"],
+    )
     db.add(employee)
     db.commit()
     db.refresh(employee)

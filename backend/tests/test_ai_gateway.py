@@ -11,7 +11,7 @@ def test_provider_list_never_exposes_api_keys(monkeypatch):
     monkeypatch.setattr(
         ai_gateway,
         "get_providers",
-        lambda: [
+        lambda db=None: [
             ai_gateway.ProviderConfig(
                 name="test-provider",
                 base_url="https://example.test/v1",
@@ -31,7 +31,7 @@ def test_provider_list_never_exposes_api_keys(monkeypatch):
 
 
 def test_chat_returns_service_unavailable_without_provider(monkeypatch):
-    monkeypatch.setattr(ai_gateway, "get_providers", lambda: [])
+    monkeypatch.setattr(ai_gateway, "get_providers", lambda db=None: [])
 
     response = client.post(
         "/api/v1/ai/chat",

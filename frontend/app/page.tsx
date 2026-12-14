@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 
 const API = process.env.NEXT_PUBLIC_STURM_API_URL ?? "http://127.0.0.1:8000/api/v1";
 

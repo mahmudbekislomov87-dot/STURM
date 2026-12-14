@@ -133,6 +133,8 @@ def run_workflow(workflow_id: str, db: Session = Depends(get_db)):
                 )
                 if task is None:
                     raise ValueError("Workflow references a task that does not exist")
+                if task.status == "awaiting_approval":
+                    raise ValueError("Tasks awaiting human approval must be resolved in the approval queue")
                 task.status = step["status"]
                 output["updated_task_ids"].append(task.id)
             else:

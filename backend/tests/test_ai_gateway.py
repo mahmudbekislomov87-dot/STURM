@@ -1,13 +1,17 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services import ai_gateway
 
 
-client = TestClient(app)
+@pytest.fixture()
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
 
 
-def test_provider_list_never_exposes_api_keys(monkeypatch):
+def test_provider_list_never_exposes_api_keys(monkeypatch, client):
     monkeypatch.setattr(
         ai_gateway,
         "get_providers",
@@ -30,7 +34,7 @@ def test_provider_list_never_exposes_api_keys(monkeypatch):
     assert "super-secret" not in response.text
 
 
-def test_chat_returns_service_unavailable_without_provider(monkeypatch):
+def test_chat_returns_service_unavailable_without_provider(monkeypatch, client):
     monkeypatch.setattr(ai_gateway, "get_providers", lambda db=None: [])
 
     response = client.post(

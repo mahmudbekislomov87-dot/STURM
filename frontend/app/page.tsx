@@ -241,6 +241,20 @@ export default function DashboardPage() {
     }
   }
 
+  async function setDefaultProvider(provider: Provider) {
+    if (!provider.id) return;
+    setError("");
+    try {
+      await request(`/ai/providers/${provider.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_default: true }),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Default provider could not be changed");
+    }
+  }
+
   async function removeProvider(provider: Provider) {
     if (!provider.id) return;
     setError("");
@@ -423,7 +437,7 @@ export default function DashboardPage() {
             <div className="section-heading"><div><div className="eyebrow">MODEL CONNECTIONS</div><h1>AI Providers</h1><p className="section-description">Connected provider metadata. Credentials remain on the backend.</p></div></div>
             <div className="provider-layout">
               <div className="list-card provider-list">
-                {providers.length === 0 ? <Empty title="No AI providers configured" detail="Connect a provider using the secure form." /> : providers.map((provider) => <div className="provider-row" key={provider.name}><div className="provider-icon">✳</div><div className="employee-info"><strong>{provider.name} {provider.is_default && <span className="default-label">DEFAULT</span>}</strong><span>{provider.model} · {provider.source}</span><small>{provider.base_url}</small></div><span className={provider.enabled ? "status-pill online" : "status-pill"}>{provider.enabled ? "Enabled" : "Disabled"}</span>{provider.id && <button className="quiet-button" onClick={() => void removeProvider(provider)}>Remove</button>}</div>)}
+                {providers.length === 0 ? <Empty title="No AI providers configured" detail="Connect a provider using the secure form." /> : providers.map((provider) => <div className="provider-row" key={provider.name}><div className="provider-icon">✳</div><div className="employee-info"><strong>{provider.name} {provider.is_default && <span className="default-label">DEFAULT</span>}</strong><span>{provider.model} · {provider.source}</span><small>{provider.base_url}</small></div><span className={provider.enabled ? "status-pill online" : "status-pill"}>{provider.enabled ? "Enabled" : "Disabled"}</span>{provider.id && <div className="provider-actions">{!provider.is_default && <button className="quiet-button" onClick={() => void setDefaultProvider(provider)}>Set default</button>}<button className="quiet-button danger-button" onClick={() => void removeProvider(provider)}>Remove</button></div>}</div>)}
               </div>
               <form className="form-card" onSubmit={createProvider}>
                 <div className="form-title">Connect an AI provider</div>

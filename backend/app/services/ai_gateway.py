@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import httpx
@@ -66,7 +66,7 @@ def get_providers(db: Session | None = None) -> list[ProviderConfig]:
 
     if any(provider.is_default and provider.source == "workspace" for provider in by_name.values()):
         by_name = {
-            name: (provider if provider.source == "workspace" else ProviderConfig(**{**provider.__dict__, "is_default": False}))
+            name: (provider if provider.source == "workspace" else replace(provider, is_default=False))
             for name, provider in by_name.items()
         }
 

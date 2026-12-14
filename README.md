@@ -25,12 +25,12 @@ Backend:
 ```bash
 cd backend
 python -m venv .venv
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+# Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e .
 uvicorn app.main:app --reload
 ```
 
-Frontend:
+Frontend (in a second terminal):
 
 ```bash
 cd frontend
@@ -40,6 +40,25 @@ npm run dev
 
 The backend health endpoint is available at `/api/v1/health`.
 
+## AI Gateway (optional)
+
+Copy `backend/.env.example` to `backend/.env` and replace the sample key/model with credentials for an OpenAI-compatible API. You can list multiple providers in `AI_PROVIDERS_JSON`; STURM tries the selected/default provider first and then the remaining enabled providers if a request fails.
+
+- `GET /api/v1/ai/providers` returns safe provider metadata only.
+- `POST /api/v1/ai/chat` sends a chat request through the gateway.
+- API keys stay in the backend environment and are never returned by the provider-list endpoint.
+- The gateway is optional; the health API and frontend can run without any AI provider configured.
+
+Example request:
+
+```json
+{
+  "messages": [
+    {"role": "user", "content": "Hello from STURM"}
+  ]
+}
+```
+
 ## Current status
 
-Foundation scaffold. Authentication, persistence, agent execution, integrations, and approval workflows are not implemented yet.
+Repository foundation and first provider-neutral AI gateway endpoints are implemented. Authentication, persistent credential storage, agent execution, integrations, and approval workflows are not implemented yet. The gateway currently targets OpenAI-compatible chat-completions endpoints; native provider adapters and model-specific features will be added behind the same internal interface.

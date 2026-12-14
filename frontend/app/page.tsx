@@ -31,10 +31,14 @@ type Workflow = { id: string; name: string; description: string; status: string;
 type Approval = { id: string; task_id: string; title: string; result_snapshot: string; status: string; decision_note: string | null };
 
 type Provider = {
+  id?: string;
   name: string;
+  base_url: string;
   model: string;
   enabled: boolean;
   configured: boolean;
+  is_default: boolean;
+  source: string;
 };
 
 type Summary = {
@@ -208,6 +212,43 @@ export default function DashboardPage() {
     }
   }
 
+  async function createProvider(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setSaving(true);
+    setError("");
+    try {
+      await request<Provider>("/ai/providers", {
+        method: "POST",
+        body: JSON.stringify({
+          name: form.get("name"),
+          base_url: form.get("base_url"),
+          api_key: form.get("api_key"),
+          model: form.get("model"),
+          enabled: true,
+          is_default: form.get("is_default") === "on",
+        }),
+      });
+      event.currentTarget.reset();
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Provider could not be connected");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeProvider(provider: Provider) {
+    if (!provider.id) return;
+    setError("");
+    try {
+      await request(`/ai/providers/${provider.id}`, { method: "DELETE" });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Provider could not be removed");
+    }
+  }
+
   async function decideApproval(approval: Approval, decision: "approved" | "rejected") {
     setSaving(true);
     setError("");
@@ -374,10 +415,21 @@ export default function DashboardPage() {
         {section === "AI Providers" && (
           <section className="content-section first-section">
             <div className="section-heading"><div><div className="eyebrow">MODEL CONNECTIONS</div><h1>AI Providers</h1><p className="section-description">Connected provider metadata. Credentials remain on the backend.</p></div></div>
-            <div className="list-card provider-list">
-              {providers.length === 0 ? <Empty title="No AI providers configured" detail="STURM can still manage employees and tasks. Add provider credentials in the backend environment when you are ready." /> : providers.map((provider) => <div className="provider-row" key={provider.name}><div className="provider-icon">✳</div><div className="employee-info"><strong>{provider.name}</strong><span>{provider.model}</span></div><span className={provider.enabled ? "status-pill online" : "status-pill"}>{provider.enabled ? "Enabled" : "Disabled"}</span></div>)}
+            <div className="provider-layout">
+              <div className="list-card provider-list">
+                {providers.length === 0 ? <Empty title="No AI providers configured" detail="Connect a provider using the secure form." /> : providers.map((provider) => <div className="provider-row" key={provider.name}><div className="provider-icon">✳</div><div className="employee-info"><strong>{provider.name} {provider.is_default && <span className="default-label">DEFAULT</span>}</strong><span>{provider.model} · {provider.source}</span><small>{provider.base_url}</small></div><span className={provider.enabled ? "status-pill online" : "status-pill"}>{provider.enabled ? "Enabled" : "Disabled"}</span>{provider.id && <button className="quiet-button" onClick={() => void removeProvider(provider)}>Remove</button>}</div>)}
+              </div>
+              <form className="form-card" onSubmit={createProvider}>
+                <div className="form-title">Connect an AI provider</div>
+                <label>Provider name<input name="name" placeholder="e.g. openai, anthropic, local" minLength={2} maxLength={100} required /></label>
+                <label>API base URL<input name="base_url" type="url" placeholder="https://api.example.com/v1" required /></label>
+                <label>API key<input name="api_key" type="password" autoComplete="off" placeholder="Paste provider API key" minLength={3} required /></label>
+                <label>Model name<input name="model" placeholder="e.g. gpt-4o-mini" required /></label>
+                <label className="checkbox-label"><input type="checkbox" name="is_default" /> Make this the default provider</label>
+                <button className="primary" disabled={saving}>{saving ? "Connecting…" : "Connect provider"}</button>
+              </form>
             </div>
-            <div className="notice"><strong>Security note</strong><span>Never paste API keys into the browser or frontend. Provider secrets belong in the backend environment or a future encrypted credentials vault.</span></div>
+            <div className="notice"><strong>Credential security</strong><span>API keys are sent directly to the STURM backend and encrypted before they are saved. They are never returned to the browser. For local development, STURM creates a local vault key automatically; protect that key file and your database backup.</span></div>
           </section>
         )}
 

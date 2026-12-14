@@ -135,7 +135,8 @@ export default function DashboardPage() {
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const employeeId = String(form.get("employee_id") ?? "");
     setSaving(true);
     setError("");
@@ -149,7 +150,7 @@ export default function DashboardPage() {
           employee_id: employeeId || null,
         }),
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Task could not be created");
@@ -173,7 +174,8 @@ export default function DashboardPage() {
 
   async function createWorkflow(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const employeeId = String(form.get("employee_id") ?? "");
     setSaving(true);
     setError("");
@@ -192,7 +194,7 @@ export default function DashboardPage() {
           }],
         }),
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Workflow could not be created");
@@ -217,7 +219,8 @@ export default function DashboardPage() {
 
   async function createProvider(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setSaving(true);
     setError("");
     try {
@@ -232,7 +235,7 @@ export default function DashboardPage() {
           is_default: form.get("is_default") === "on",
         }),
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Provider could not be connected");

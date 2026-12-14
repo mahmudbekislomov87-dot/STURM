@@ -118,7 +118,7 @@ async def chat_completion(
 
     async with httpx.AsyncClient(timeout=timeout) as client:
         for provider in providers:
-            selected_model = model_name or provider.model
+            selected_model = model_name if model_name and provider.name == (provider_name or preferred_name) else provider.model
             try:
                 response = await client.post(
                     f"{provider.base_url}/chat/completions",
@@ -146,7 +146,7 @@ async def chat_completion(
                     "usage": data.get("usage"),
                     "fallback_used": bool(failures),
                 }
-            except (httpx.HTTPError, ValueError, KeyError) as exc:
+            except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
                 failures.append(f"{provider.name}: {type(exc).__name__}")
                 continue
 

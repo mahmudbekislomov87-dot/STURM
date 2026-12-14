@@ -15,6 +15,8 @@ type Employee = {
   model_name: string | null;
 };
 
+type EmployeeTemplate = { id: string; name: string; role: string; description: string };
+
 type Task = {
   id: string;
   title: string;
@@ -67,6 +69,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 export default function DashboardPage() {
   const [section, setSection] = useState<Section>("Overview");
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [employeeTemplates, setEmployeeTemplates] = useState<EmployeeTemplate[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
@@ -82,15 +85,17 @@ export default function DashboardPage() {
     setLoading(true);
     setError("");
     try {
-      const [employeeData, taskData, providerData, summaryData, workflowData, approvalData] = await Promise.all([
+      const [employeeData, taskData, providerData, summaryData, workflowData, approvalData, templateData] = await Promise.all([
         request<Employee[]>("/employees"),
         request<Task[]>("/tasks"),
         request<{ providers: Provider[] }>("/ai/providers"),
         request<Summary>("/dashboard/summary"),
         request<Workflow[]>("/workflows"),
         request<Approval[]>("/approvals"),
+        request<EmployeeTemplate[]>("/employees/templates"),
       ]);
       setEmployees(employeeData);
+      setEmployeeTemplates(templateData);
       setTasks(taskData);
       setProviders(providerData.providers);
       setSummary(summaryData);
@@ -128,6 +133,19 @@ export default function DashboardPage() {
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Employee could not be created");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function addEmployeeTemplate(template: EmployeeTemplate) {
+    setSaving(true);
+    setError("");
+    try {
+      await request<Employee>(`/employees/templates/${template.id}`, { method: "POST" });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Template could not be added");
     } finally {
       setSaving(false);
     }
@@ -366,6 +384,10 @@ export default function DashboardPage() {
         {section === "AI Employees" && (
           <section className="content-section first-section">
             <div className="section-heading"><div><div className="eyebrow">YOUR TEAM</div><h1>AI Employees</h1><p className="section-description">Create specialized digital workers with clear responsibilities and instructions.</p></div></div>
+            <div className="template-section">
+              <div className="template-heading"><strong>Start with a role template</strong><span>10 ready-made employee profiles</span></div>
+              <div className="template-grid">{employeeTemplates.map((template) => <article className="template-card" key={template.id}><div className="template-card-top"><strong>{template.name}</strong><span>{template.role}</span></div><p>{template.description}</p><button className="text-button" disabled={saving} onClick={() => void addEmployeeTemplate(template)}>Add to team +</button></article>)}</div>
+            </div>
             <div className="two-column">
               <div className="list-card employee-list">
                 {employees.length === 0 ? <Empty title="No employees yet" detail="Create your first employee using the form." /> : employees.map((employee) => <div className="employee-row" key={employee.id}><div className="avatar">{employee.name.slice(0, 1).toUpperCase()}</div><div className="employee-info"><strong>{employee.name}</strong><span>{employee.role}</span></div><span className={employee.status === "active" ? "status-pill online" : "status-pill"}>{employee.status}</span></div>)}

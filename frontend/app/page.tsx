@@ -482,8 +482,8 @@ export default function DashboardPage() {
               </div>
               <form className="form-card" onSubmit={createProvider}>
                 <div className="form-title">Connect an AI provider</div>
-                <label>Provider name<input name="name" placeholder="e.g. openai, anthropic, local" minLength={2} maxLength={100} required /></label>
-                <label>API base URL<input name="base_url" type="url" placeholder="https://api.example.com/v1" required /></label>
+                <label>Provider name<input name="name" placeholder="e.g. openai, compatible-proxy, local" minLength={2} maxLength={100} required /></label>
+                <label>API base URL (OpenAI-compatible)<input name="base_url" type="url" placeholder="https://api.example.com/v1 or http://localhost:1234/v1" required /></label>
                 <label>API key<input name="api_key" type="password" autoComplete="off" placeholder="Paste provider API key" minLength={3} required /></label>
                 <label>Model name<input name="model" placeholder="e.g. gpt-4o-mini" required /></label>
                 <label className="checkbox-label"><input type="checkbox" name="is_default" /> Make this the default provider</label>

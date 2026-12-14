@@ -107,7 +107,8 @@ export default function DashboardPage() {
 
   async function createEmployee(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setSaving(true);
     setError("");
     try {
@@ -123,7 +124,7 @@ export default function DashboardPage() {
           requires_approval: form.get("requires_approval") === "on",
         }),
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Employee could not be created");
@@ -287,8 +288,9 @@ export default function DashboardPage() {
       await request<Task>(`/tasks/${task.id}/run`, { method: "POST" });
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Task execution failed");
+      const message = err instanceof Error ? err.message : "Task execution failed";
       await loadData();
+      setError(message);
     } finally {
       setSaving(false);
     }

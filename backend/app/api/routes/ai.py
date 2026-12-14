@@ -55,10 +55,16 @@ async def list_providers(db: Session = Depends(get_db)) -> dict:
 async def add_provider(payload: ProviderCreate, db: Session = Depends(get_db)):
     workspace = default_workspace(db)
     name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="Provider name cannot be blank")
+    if payload.is_default and not payload.enabled:
+        raise HTTPException(status_code=422, detail="A disabled provider cannot be the default")
     if any(item["name"].lower() == name.lower() for item in public_provider_list(db)):
         raise HTTPException(status_code=409, detail="A provider with this name already exists")
 
-    should_be_default = payload.is_default or not public_provider_list(db)
+    existing_providers = public_provider_list(db)
+    has_enabled_default = any(item["enabled"] and item["is_default"] for item in existing_providers)
+    should_be_default = payload.is_default or (payload.enabled and not has_enabled_default)
     if should_be_default:
         db.query(ProviderCredential).filter(
             ProviderCredential.workspace_id == workspace.id
@@ -92,6 +98,8 @@ async def update_provider(
         provider.api_key_encrypted = encrypt_secret(changes.pop("api_key"))
     if "base_url" in changes and changes["base_url"] is not None:
         changes["base_url"] = str(changes["base_url"]).rstrip("/")
+    if changes.get("is_default") is True and not changes.get("enabled", provider.enabled):
+        raise HTTPException(status_code=422, detail="A disabled provider cannot be the default")
     if changes.get("is_default") is True:
         db.query(ProviderCredential).filter(
             ProviderCredential.workspace_id == workspace.id

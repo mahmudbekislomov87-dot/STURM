@@ -134,3 +134,17 @@ h2 { margin: 5px 0 0; font: 600 20px "Space Grotesk", sans-serif; }
 .danger-button { color: #e9a5a0; border-color: #65413f; }
 .danger-button:hover { background: #321f22; }
 @media (max-width: 700px) { .provider-row { flex-wrap: wrap; } .provider-actions { margin-left: auto; } }
+
+.template-section { margin: 18px 0 20px; }
+.template-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.template-heading strong { font: 600 13px "Space Grotesk", sans-serif; }
+.template-heading span { color: var(--muted); font-size: 10px; }
+.template-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+.template-card { display: flex; flex-direction: column; min-height: 145px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #111824; }
+.template-card-top { display: grid; gap: 4px; }
+.template-card-top strong { font-size: 10px; }
+.template-card-top span { color: var(--accent); font-size: 9px; }
+.template-card p { flex: 1; margin: 8px 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.template-card .text-button { align-self: flex-start; padding: 0; font-size: 9px; }
+@media (max-width: 1100px) { .template-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .template-heading { align-items: flex-start; flex-direction: column; } }

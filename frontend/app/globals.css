@@ -148,3 +148,6 @@ h2 { margin: 5px 0 0; font: 600 20px "Space Grotesk", sans-serif; }
 .template-card .text-button { align-self: flex-start; padding: 0; font-size: 9px; }
 @media (max-width: 1100px) { .template-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .template-heading { align-items: flex-start; flex-direction: column; } }
+
+.employee-actions { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 700px) { .employee-row { flex-wrap: wrap; } .employee-actions { width: 100%; justify-content: flex-end; } }

@@ -1,4 +1,5 @@
 import pytest
+from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -100,10 +101,11 @@ def test_provider_credentials_are_encrypted_and_not_returned(client):
     from app.db.session import SessionLocal
 
     secret = "sturm-test-secret-key"
+    provider_name = f"workspace-test-{uuid4().hex[:8]}"
     response = client.post(
         "/api/v1/ai/providers",
         json={
-            "name": "workspace-test-provider",
+            "name": provider_name,
             "base_url": "https://example.test/v1",
             "api_key": secret,
             "model": "test-model",

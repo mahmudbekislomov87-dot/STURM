@@ -6,6 +6,7 @@ from app.db.models import Employee, Workspace
 from app.db.session import get_db
 from app.schemas.employee import EmployeeCreate, EmployeeRead, EmployeeUpdate
 from app.services.employee_templates import EMPLOYEE_TEMPLATES
+from app.services.ai_gateway import public_provider_list
 
 router = APIRouter()
 
@@ -28,6 +29,11 @@ def list_employees(db: Session = Depends(get_db)):
 @router.post("", response_model=EmployeeRead, status_code=status.HTTP_201_CREATED)
 def create_employee(payload: EmployeeCreate, db: Session = Depends(get_db)):
     workspace = default_workspace(db)
+    if payload.provider_name and not any(
+        item["name"] == payload.provider_name and item["enabled"]
+        for item in public_provider_list(db)
+    ):
+        raise HTTPException(status_code=422, detail="Selected AI provider is not configured or enabled")
     employee = Employee(workspace_id=workspace.id, **payload.model_dump())
     db.add(employee)
     db.commit()
@@ -75,7 +81,13 @@ def update_employee(employee_id: str, payload: EmployeeUpdate, db: Session = Dep
     )
     if employee is None:
         raise HTTPException(status_code=404, detail="Employee not found")
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    if changes.get("provider_name") and not any(
+        item["name"] == changes["provider_name"] and item["enabled"]
+        for item in public_provider_list(db)
+    ):
+        raise HTTPException(status_code=422, detail="Selected AI provider is not configured or enabled")
+    for key, value in changes.items():
         setattr(employee, key, value)
     db.commit()
     db.refresh(employee)

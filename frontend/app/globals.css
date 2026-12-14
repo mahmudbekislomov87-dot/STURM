@@ -129,3 +129,8 @@ h2 { margin: 5px 0 0; font: 600 20px "Space Grotesk", sans-serif; }
 .default-label { display: inline-block; margin-left: 6px; padding: 3px 5px; border-radius: 4px; color: #c5d1ff; background: #29395a; font-size: 8px; letter-spacing: .8px; vertical-align: 1px; }
 .employee-info small { overflow-wrap: anywhere; color: #718096; font-size: 9px; }
 @media (max-width: 1100px) { .provider-layout { grid-template-columns: 1fr; } }
+
+.provider-actions { display: flex; align-items: center; gap: 6px; }
+.danger-button { color: #e9a5a0; border-color: #65413f; }
+.danger-button:hover { background: #321f22; }
+@media (max-width: 700px) { .provider-row { flex-wrap: wrap; } .provider-actions { margin-left: auto; } }

@@ -119,6 +119,7 @@ async def run_task(task_id: str, db: Session = Depends(get_db)):
     try:
         result = await chat_completion(
             messages=messages,
+            db=db,
             provider_name=employee.provider_name,
             model_name=employee.model_name,
             temperature=0.4,
